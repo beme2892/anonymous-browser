@@ -1,85 +1,81 @@
+
 name: Build APK and EXE
 
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows-latest
-            args: ''
-          - platform: ubuntu-latest
-            args: '--apk --target aarch64'
-            mobile: android
-
-    runs-on: ${{ matrix.platform }}
+  build-windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-      - name: Install Rust stable
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Generate Tauri icons
+        shell: bash
+        run: |
+          test -f src-tauri/icons/icon.png
+          cargo tauri icon src-tauri/icons/icon.png --output src-tauri/icons
+          test -f src-tauri/icons/icon.ico
+
+      - name: Build Windows app
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Rust and Android target
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.mobile == 'android' && 'aarch64-linux-android' || '' }}
+          targets: aarch64-linux-android
 
-      - name: Cache Rust
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Set up JDK 17
-        if: matrix.mobile == 'android'
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
-          distribution: 'temurin'
+          distribution: temurin
+          java-version: "17"
 
-      - name: Setup Android SDK
-        if: matrix.mobile == 'android'
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: false
-          packages: 'platform-tools'
 
-      - name: Setup Android NDK
-        if: matrix.mobile == 'android'
+      - name: Set up Android NDK
         uses: nttld/setup-ndk@v1
-        id: setup-ndk
         with:
           ndk-version: r27
           link-to-sdk: true
 
-      - name: Accept Android SDK licenses manually
-        if: matrix.mobile == 'android'
+      - name: Generate Tauri icons
+        shell: bash
         run: |
-          mkdir -p "$ANDROID_HOME/licenses"
-          echo -e "\n8933bad161af4b6a5b573652ffc7aaf3aee85a47" > "$ANDROID_HOME/licenses/android-sdk-license"
-          echo -e "\nd56f5187479451eabf01fb78af6dfcb131b33910" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
-          echo -e "\n84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/google-tv-preview-license"
-          echo -e "\n601085b94cd77f0b4b2249c8be6a2e2c7c9d3b6e" > "$ANDROID_HOME/licenses/android-googletv-license"
-          echo -e "\n33b6a2b64607f11b759f320ef9dff4ae5c47d97a" > "$ANDROID_HOME/licenses/android-googlexr-license"
-          echo -e "\n3b54b4c5e0e2e5e4c3c5c5c5c5c5c5c5c5c5c5c5" > "$ANDROID_HOME/licenses/android-sdk-arm-dbt-license"
+          test -f src-tauri/icons/icon.png
+          cargo tauri icon src-tauri/icons/icon.png --output src-tauri/icons
 
-      - name: Init Android project
-        if: matrix.mobile == 'android'
-        run: |
-          export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
-          echo "Using NDK_HOME=$NDK_HOME"
-          cargo tauri android init --ci
+      - name: Initialize Android project
+        run: cargo tauri android init --ci
 
-      - name: Build Tauri
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          args: ${{ matrix.args }}
-          mobile: ${{ matrix.mobile || '' }}
+      - name: Build Android APK
+        run: cargo tauri android build --apk --target aarch64
