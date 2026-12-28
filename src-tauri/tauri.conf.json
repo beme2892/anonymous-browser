@@ -1,0 +1,25 @@
+﻿{
+  "productName": "AnonymousBrowser",
+  "version": "0.1.0",
+  "identifier": "com.anonymous.browser",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Anonymous Browser",
+        "width": 1360,
+        "height": 860
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/icon.png"]
+  }
+}
