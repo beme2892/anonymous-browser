@@ -46,6 +46,8 @@ jobs:
       - name: Setup Android SDK
         if: matrix.mobile == 'android'
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: false
 
       - name: Setup Android NDK
         if: matrix.mobile == 'android'
@@ -55,21 +57,28 @@ jobs:
           ndk-version: r27
           link-to-sdk: true
 
-      - name: Accept Android SDK licenses
+      - name: Accept Android SDK licenses manually
         if: matrix.mobile == 'android'
-        run: yes | sdkmanager --licenses || true
+        run: |
+          mkdir -p "$ANDROID_HOME/licenses"
+          echo -e "\n8933bad161af4b6a5b573652ffc7aaf3aee85a47" > "$ANDROID_HOME/licenses/android-sdk-license"
+          echo -e "\nd56f5187479451eabf01fb78af6dfcb131b33910" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          echo -e "\n84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/google-tv-preview-license"
+          echo -e "\n601085b94cd77f0b4b2249c8be6a2e2c7c9d3b6e" > "$ANDROID_HOME/licenses/android-googletv-license"
+          echo -e "\n33b6a2b64607f11b759f320ef9dff4ae5c47d97a" > "$ANDROID_HOME/licenses/android-googlexr-license"
+          echo -e "\n3b54b4c5e0e2e5e4c3c5c5c5c5c5c5c5c5c5c5c5" > "$ANDROID_HOME/licenses/android-sdk-arm-dbt-license"
 
       - name: Init Android project
         if: matrix.mobile == 'android'
-        run: cargo tauri android init --ci
-        env:
-          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
+          echo "Using NDK_HOME=$NDK_HOME"
+          cargo tauri android init --ci
 
       - name: Build Tauri
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         with:
           args: ${{ matrix.args }}
           mobile: ${{ matrix.mobile || '' }}
