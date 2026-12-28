@@ -1,4 +1,4 @@
-﻿name: Build APK and EXE
+name: Build APK and EXE
 
 on:
   push:
@@ -50,14 +50,26 @@ jobs:
       - name: Setup Android NDK
         if: matrix.mobile == 'android'
         uses: nttld/setup-ndk@v1
+        id: setup-ndk
         with:
           ndk-version: r27
           link-to-sdk: true
+
+      - name: Accept Android SDK licenses
+        if: matrix.mobile == 'android'
+        run: yes | sdkmanager --licenses || true
+
+      - name: Init Android project
+        if: matrix.mobile == 'android'
+        run: cargo tauri android init --ci
+        env:
+          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
 
       - name: Build Tauri
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         with:
           args: ${{ matrix.args }}
           mobile: ${{ matrix.mobile || '' }}
